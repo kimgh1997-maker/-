@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>한 글자 룰렛 (모바일)</title>
+  <meta name="theme-color" content="#111827" />
+  <style>
+    :root{--bg:#0b1020;--card:#111827;--muted:#94a3b8;--text:#e5e7eb;--pri:#7c3aed;--acc:#22d3ee;--ok:#10b981;--bad:#ef4444}
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0;background:linear-gradient(160deg,#0b1020,#0f172a 40%,#0b1324);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans KR','Apple SD Gothic Neo',sans-serif}
+    .wrap{max-width:920px;margin:0 auto;padding:16px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .brand{font-weight:700;letter-spacing:.2px}
+    .chip{font-size:12px;color:#cbd5e1;background:#0b132a;border:1px solid #1f2937;padding:4px 8px;border-radius:999px}
+    .card{background:var(--card);border:1px solid #1f2937;border-radius:16px;padding:14px}
+    .grid{display:grid;gap:12px}
+    @media(min-width:860px){.grid{grid-template-columns:1.2fr 1fr}}
+    textarea{width:100%;height:220px;border-radius:12px;border:1px solid #1f2937;background:#0b132a;color:var(--text);padding:12px;resize:vertical}
+    .row{display:flex;flex-wrap:wrap;gap:8px}
+    button{appearance:none;border:0;border-radius:999px;padding:10px 14px;font-weight:700;color:white;background:linear-gradient(135deg,var(--pri),#5b21b6);box-shadow:0 6px 18px rgba(124,58,237,.35);}
+    button.secondary{background:linear-gradient(135deg,#334155,#1f2937);box-shadow:none}
+    button.ghost{background:transparent;border:1px solid #334155;color:#cbd5e1}
+    button:disabled{opacity:.6}
+    .note{color:var(--muted);font-size:12px}
+    .wheelWrap{position:relative;display:flex;align-items:center;justify-content:center}
+    .wheel{width:min(84vw,380px);height:min(84vw,380px);border-radius:50%;box-shadow:0 10px 30px rgba(0,0,0,.45), inset 0 0 0 8px #0b132a, inset 0 0 0 12px #1f2937;transition:transform 2.6s cubic-bezier(.22,1,.36,1);}
+    .pointer{position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:0;height:0;border-top:12px solid transparent;border-bottom:12px solid transparent;border-left:20px solid #f43f5e;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
+    .labels{position:absolute;inset:0;}
+    .label{position:absolute;left:50%;top:50%;transform-origin:left center}
+    .pill{background:#e2e8f0;color:#0f172a;border-radius:8px;padding:2px 6px;font-weight:800;font-size:12px}
+    .result{font-size:40px;font-weight:900;letter-spacing:2px}
+    .list{max-height:160px;overflow:auto;border:1px solid #1f2937;border-radius:12px;padding:8px}
+    .tag{display:inline-block;background:#0b132a;border:1px solid #1f2937;color:#cbd5e1;padding:6px 10px;border-radius:999px;font-size:13px;margin:4px}
+    footer{color:#94a3b8;text-align:center;margin-top:16px;font-size:12px}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">한 글자 룰렛 <span class="chip">모바일</span></div>
+      <div class="row">
+        <button class="ghost" id="btnSave">홈 화면 추가 안내</button>
+        <button class="secondary" id="btnShare">공유</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <div style="font-weight:700;margin-bottom:8px">역 이름 붙여넣기</div>
+        <textarea id="input" placeholder="예) 강남역\n시청\n잠실(롯데월드)\n영등포구청"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button id="btnExtract">문자 추출</button>
+          <button class="secondary" id="btnSpin" disabled>룰렛 돌리기</button>
+          <button class="ghost" id="btnClear">초기화</button>
+        </div>
+        <div class="note" style="margin-top:6px">끝의 ‘역’과 괄호·특수문자는 자동 정리됩니다. 동일 글자는 1회만 포함.</div>
+      </section>
+
+      <section class="card">
+        <div style="font-weight:700;margin-bottom:8px">한 글자 룰렛</div>
+        <div class="wheelWrap">
+          <div id="wheel" class="wheel" style="background:#111827"></div>
+          <div class="pointer"></div>
+          <div id="labels" class="labels"></div>
+        </div>
+        <div style="margin-top:12px" class="row">
+          <div class="note">세그먼트: <span id="segCnt">0</span>개</div>
+        </div>
+        <div class="result" id="result">-</div>
+        <div class="list" id="list"></div>
+      </section>
+    </div>
+
+    <footer>
+      <div>💡 파일로 저장해 휴대폰에서 열고 ‘홈 화면에 추가’하면 앱처럼 실행됩니다. 오프라인 지원!</div>
+    </footer>
+  </div>
+
+  <script>
+    // ===== 유틸 =====
+    const $ = (sel)=>document.querySelector(sel);
+    const input = $('#input');
+    const wheel = $('#wheel');
+    const labels = $('#labels');
+    const segCnt = $('#segCnt');
+    const resultEl = $('#result');
+    const listEl = $('#list');
+
+    const colors = ['#4f46e5','#16a34a','#dc2626','#d97706','#0891b2','#7c3aed','#059669','#b91c1c','#0d9488','#9333ea','#2563eb','#f59e0b'];
+    let chars = [];
+    let spinning = false;
+    let angle = 0;
+
+    // 샘플
+    input.value = `1 2 3 4 5 소 동 보 동 지 덕 덕 양 녹 가 의 회 망 도 도 방 창 녹 월 광 석 신 외 회 청 제 신 동 동 종 종 종 시 서 남 용 노 대 신 영 신 구 가 독 금 석 관 안 명 금 군 당 의 성 화 수 세 병 세 오 오 진 송 서 지 평 성 직 두 천 봉 쌍 아 탕 배 온 신 구 개 오 온 역 소 부 중 송 부 부 백 동 간 주 도 제 도 동 인
+시 을 을 을 동 신 상 왕 한 뚝 성 건 구 강 잠 잠 종 삼 선 역 강 교 서 방 사 낙 서 봉 신 신 구 대 신 문 영 당 합 홍 신 이 아 충 용 신 용 신 도 양 신 까
+대 주 정 마 백 대 화 원 원 삼 지 구 연 불 녹 홍 무 독 경 안 종 을 충 동 약 금 옥 압 신 잠 고 교 남 양 매 도 대 학 대 일 수 가 경 오
+진 오 별 당 상 노 창 쌍 수 미 미 길 성 한 혜 동 동 충 명 회 서 숙 삼 신 이 동 총 사 남 선 경 대 과 정 인 평 범 금 산 수 대 반 상 한 중 고 초 안 신 정 오
+방 개 김 송 마 발 우 화 까 신 목 오 양 영 영 신 여 여 마 공 애 충 서 광 종 을 동 청 신 행 왕 마 답 장 군 아 광 천 강 길 굽 명 고 상 강 미 하 하 하 둔 올 방 오 개 거 마
+응 역 불 독 연 구 새 증 디 월 마 망 합 상 광 대 공 효 삼 녹 이 한 버 약 청 신 동 창 보 안 고 월 상 돌 석 태 화 봉 신
+장 도 수 마 노 중 하 공 태 먹 중 상 면 사 용 중 군 어 건 뚝 청 강 학 논 반 고 내 이 남 숭 상 장 신 보 신 대 남 가 철 광 천 온 까 부 춘 신 부 상 삼 굴 부 산 석
+암 천 강 몽 잠 석 송 가 문 장 복 남 산 남 단 신 수 모 별
+개 김 공 신 마 양 가 증 등 염 신 선 당 국 여 샛 노 노 흑 동 구 신 고 사 신 언 선 삼 봉 종 삼 석 석 송 한 올 둔 중`;
+
+    function clean(s){
+      return s.replace(/\s+/g,'').replace(/[()\[\]{}··・・~!@#$%^&*_=+\\/\\\\:;\"'`<>?,.-]/g,'').replace(/역$/g,'');
+    }
+
+    function buildConic(arr){
+      if(!arr.length) return '#111827 0 360deg';
+      const seg = 360/arr.length; const stops=[];
+      for(let i=0;i<arr.length;i++){ const a0=i*seg, a1=(i+1)*seg; const color=colors[i%colors.length]; stops.push(`${color} ${a0}deg ${a1}deg`);} 
+      return stops.join(',');
+    }
+
+    function render(){
+      // wheel bg
+      wheel.style.background = `conic-gradient(${buildConic(chars)})`;
+      // labels
+      labels.innerHTML = '';
+      const seg = chars.length?360/chars.length:0;
+      for(let i=0;i<chars.length;i++){
+        const d=document.createElement('div');
+        d.className='label';
+        d.style.transform=`rotate(${i*seg+seg/2}deg) translateX(${Math.min(window.innerWidth*0.25,130)}px)`;
+        d.innerHTML = `<span class="pill">${chars[i]}</span>`;
+        labels.appendChild(d);
+      }
+      // list
+      listEl.innerHTML = chars.map(c=>`<span class="tag">${c}</span>`).join('');
+      segCnt.textContent = chars.length;
+      $('#btnSpin').disabled = chars.length===0;
+    }
+
+    function extract(){
+      const items = input.value.split(/\n|,|\t|;/).map(v=>v.trim()).filter(Boolean);
+      const set = new Set();
+      for(const name of items){
+        const cleaned = clean(name);
+        for(const ch of cleaned){ if(/^[가-힣A-Za-z0-9]$/.test(ch)) set.add(ch); }
+      }
+      chars = Array.from(set).sort((a,b)=>a.localeCompare(b,'ko'));
+      resultEl.textContent='-';
+      angle=0; wheel.style.transform='rotate(0deg)';
+      render();
+    }
+
+    function spin(){
+      if(!chars.length || spinning) return; spinning=true;
+      const seg = 360/chars.length;
+      const idx = Math.floor(Math.random()*chars.length);
+      const turns = 3 + Math.random()*2; // 3~5바퀴
+      const final = turns*360 + (360 - idx*seg - seg/2);
+      angle += final; wheel.style.transform = `rotate(${angle}deg)`;
+      setTimeout(()=>{ spinning=false; resultEl.textContent = chars[idx]; }, 2600);
+    }
+
+    // 이벤트 연결
+    $('#btnExtract').addEventListener('click', extract);
+    $('#btnSpin').addEventListener('click', spin);
+    $('#btnClear').addEventListener('click', ()=>{ input.value=''; chars=[]; render(); resultEl.textContent='-'; });
+
+    // 공유: Web Share API
+    $('#btnShare').addEventListener('click', async()=>{
+      try{
+        if(navigator.share){ await navigator.share({title:'한 글자 룰렛', text:'모바일에서 바로 실행되는 단일 파일 룰렛', url: location.href}); }
+        else{ alert('이 페이지 주소를 복사해 공유하세요:\n'+location.href); }
+      }catch(e){ console.log(e); }
+    });
+
+    // 홈 화면 추가 안내
+    $('#btnSave').addEventListener('click', ()=>{
+      alert('iOS: Safari 공유 버튼 → 홈 화면에 추가\nAndroid: Chrome 메뉴 → 홈 화면에 추가\n\n오프라인에서도 실행됩니다.');
+    });
+
+    // ===== PWA(오프라인) — Blob Service Worker & Manifest =====
+    (function(){
+      // manifest (blob)
+      const manifest = {
+        name: '한 글자 룰렛 (모바일)', short_name: '글자룰렛',
+        start_url: '.', display: 'standalone', background_color: '#0b1020', theme_color: '#111827',
+        icons: [{ src: 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><defs><linearGradient id=\"g\" x1=\"0\" x2=\"1\"><stop stop-color=\"#7c3aed\"/><stop offset=\"1\" stop-color=\"#22d3ee\"/></linearGradient></defs><rect width=\"128\" height=\"128\" rx=\"24\" fill=\"#0f172a\"/><circle cx=\"64\" cy=\"64\" r=\"40\" fill=\"url(#g)\"/><text x=\"64\" y=\"74\" font-size=\"44\" text-anchor=\"middle\" fill=\"#fff\" font-family=\"Arial, sans-serif\">ㅁ</text></svg>`), sizes:'192x192', type:'image/svg+xml' }]
+      };
+      const manBlob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+      const manUrl = URL.createObjectURL(manBlob);
+      const link = document.createElement('link'); link.rel='manifest'; link.href=manUrl; document.head.appendChild(link);
+
+      // service worker (blob)
+      const swCode = `self.addEventListener('install', e=>{e.waitUntil(caches.open('g-char-roulette-v1').then(c=>c.addAll(['./'])))});self.addEventListener('fetch', e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const copy=res.clone();caches.open('g-char-roulette-v1').then(c=>c.put(e.request,copy));return res;})).catch(()=>caches.match('./')))});`;
+      const swUrl = URL.createObjectURL(new Blob([swCode], {type:'text/javascript'}));
+      if('serviceWorker' in navigator){ navigator.serviceWorker.register(swUrl).catch(console.warn); }
+    })();
+
+    // 초기 렌더
+    extract();
+  </script>
+</body>
+</html>
